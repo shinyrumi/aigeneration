@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI 스토리보드 어시스턴트</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f1f5f9; /* bg-slate-100 */
+        }
+        .scene-card {
+            transition: all 0.3s ease;
+            transform: scale(0.95);
+            opacity: 0;
+            animation: fadeIn 0.5s ease forwards;
+        }
+        @keyframes fadeIn {
+            to {
+                transform: scale(1);
+                opacity: 1;
+            }
+        }
+        .act-divider {
+            animation: fadeIn 0.8s ease forwards;
+        }
+        .styled-scrollbar::-webkit-scrollbar { width: 8px; }
+        .styled-scrollbar::-webkit-scrollbar-track { background: #e2e8f0; border-radius: 10px; }
+        .styled-scrollbar::-webkit-scrollbar-thumb { background-color: #94a3b8; border-radius: 10px; border: 2px solid #e2e8f0; }
+        .styled-scrollbar::-webkit-scrollbar-thumb:hover { background-color: #64748b; }
+        .btn { @apply px-4 py-2 rounded-lg font-semibold text-white shadow-md transition-all duration-300 flex items-center justify-center gap-2; }
+        .btn-primary { @apply bg-indigo-600 hover:bg-indigo-700 focus:ring-4 focus:ring-indigo-300 disabled:bg-indigo-400; }
+        .btn-secondary { @apply bg-slate-400 hover:bg-slate-500 text-white focus:ring-4 focus:ring-slate-300; }
+        .btn-danger { @apply bg-red-500 hover:bg-red-600 focus:ring-4 focus:ring-red-300; }
+        .input-field { @apply w-full p-3 bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-400 focus:border-indigo-400 outline-none transition-shadow; }
+        .dragging { opacity: 0.5; border: 2px dashed #6366f1; }
+        .drag-handle { cursor: grab; }
+        .drag-handle:active { cursor: grabbing; }
+        .modal.hidden { display: none; }
+    </style>
+</head>
+<body class="text-slate-800">
+
+    <!-- Header -->
+    <header class="bg-white/80 backdrop-blur-lg shadow-sm sticky top-0 z-20">
+        <div class="container mx-auto px-6 py-4 flex justify-between items-center">
+            <div class="flex items-center gap-3">
+                 <svg class="h-8 w-8 text-indigo-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M7 4v16M17 4v16M3 8h4m10 0h4M3 12h18M3 16h4m10 0h4M4 20h16a1 1 0 001-1V5a1 1 0 00-1-1H4a1 1 0 00-1 1v14a1 1 0 001 1z" /></svg>
+                <h1 class="text-2xl font-bold text-slate-800">AI 스토리보드 어시스턴트</h1>
+            </div>
+            <div class="flex items-center flex-wrap gap-2">
+                 <a href="https://drive.google.com/drive/folders/198PZA-o5mvVBJqCZ031S4NbEQfY-Xt2r?usp=drive_link" target="_blank" id="practice-link-btn" class="btn bg-green-500 hover:bg-green-600 text-sm">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" /></svg>
+                    <span>실습 자료</span>
+                </a>
+                 <button id="prompt-tips-btn" class="btn bg-purple-500 hover:bg-purple-600 text-sm">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" /></svg>
+                    <span>프롬프트 팁</span>
+                </button>
+                <button id="settings-btn" class="btn btn-secondary text-sm">
+                     <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" /><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
+                    <span>API 키 설정</span>
+                </button>
+                <button id="save-btn" class="btn btn-secondary text-sm">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4" /></svg>
+                    <span>저장</span>
+                </button>
+                 <button id="clear-btn" class="btn btn-danger text-sm">
+                     <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                     <span>초기화</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="container mx-auto px-6 py-10">
+        <div class="max-w-5xl mx-auto">
+            <div class="bg-white p-6 rounded-2xl shadow-lg mb-8">
+                <label for="project-title" class="text-sm font-medium text-slate-600">프로젝트 제목</label>
+                <input id="project-title" type="text" placeholder="예: 나의 첫 번째 단편 영화" class="w-full text-2xl font-bold p-2 border-b-2 border-slate-200 focus:border-indigo-500 outline-none transition-colors">
+            </div>
+            <div id="storyboard-container" class="space-y-8"></div>
+            <div id="add-scene-area" class="text-center mt-10">
+                <button id="add-scene-btn" class="btn btn-primary inline-flex items-center gap-2 text-base"><svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6m0 0v6m0-6h6m-6 0H6" /></svg>새로운 장면 추가</button>
+            </div>
+        </div>
+    </main>
+
+    <!-- Modals -->
+    <div id="api-key-modal" class="modal hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-30">
+        <div class="bg-white rounded-2xl shadow-2xl p-8 w-full max-w-md m-4">
+            <h2 class="text-2xl font-bold mb-4">Google AI API 키 설정</h2>
+            <p class="text-sm text-slate-600 mb-4">이미지를 생성하려면 Google AI API 키가 필요합니다. <a href="https://aistudio.google.com/app/apikey" target="_blank" class="text-indigo-600 font-semibold hover:underline">Google AI Studio</a>에서 키를 발급받아 아래에 입력해주세요.</p>
+            <div><label for="api-key-input" class="text-sm font-medium text-slate-600">API 키</label><input type="password" id="api-key-input" class="input-field mt-1" placeholder="API 키를 여기에 붙여넣으세요"></div>
+            <div class="flex justify-end gap-3 mt-6"><button id="close-api-modal-btn" class="btn btn-secondary">닫기</button><button id="save-api-key-btn" class="btn btn-primary">저장</button></div>
+        </div>
+    </div>
+    <div id="prompt-tips-modal" class="modal hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-30">
+        <div class="bg-white rounded-2xl shadow-2xl p-8 w-full max-w-2xl m-4 styled-scrollbar" style="max-height: 90vh; overflow-y: auto;">
+            <h2 class="text-2xl font-bold mb-4">영상 프롬프트 작성 레시피</h2>
+            <p class="text-sm text-slate-600 mb-6">감독처럼 '무엇을' 찍을지 먼저 정하고, '어떻게' 찍을지 구체적으로 지시하는 순서로 구성하면 AI가 더 정확하게 이해합니다.</p>
+            <div class="space-y-4 text-sm">
+                <div class="p-4 bg-slate-50 rounded-lg">
+                    <h3 class="font-bold text-lg text-slate-800 mb-2">Part 1. 장면의 핵심 내용 (무엇을?)</h3>
+                    <p><strong class="text-indigo-600">주제 (Subject):</strong> 20대 한국인 여성 (A Korean woman in her 20s)</p>
+                    <p><strong class="text-indigo-600">행동 (Action):</strong> 창밖을 보며 커피를 마시고 있다 (drinking coffee and looking out the window)</p>
+                    <p><strong class="text-indigo-600">배경 (Background):</strong> 비 오는 날 아늑한 카페 안 (in a cozy cafe on a rainy day)</p>
+                </div>
+                <div class="p-4 bg-slate-50 rounded-lg">
+                    <h3 class="font-bold text-lg text-slate-800 mb-2">Part 2. 시각적 연출 (어떻게?)</h3>
+                    <p><strong class="text-indigo-600">아트 스타일 (Art Style):</strong> 영화적인 실사 느낌 (cinematic, photorealistic)</p>
+                    <p><strong class="text-indigo-600">분위기 (Mood & Tone):</strong> 차분하고 따뜻한 분위기, 부드러운 조명 (calm and warm mood with soft lighting)</p>
+                    <p><strong class="text-indigo-600">카메라 워크 (Camera Work):</strong> 클로즈업 샷, 아이 레벨 앵글, 천천히 다가가는 카메라 (close-up shot, eye-level angle, slow dolly in)</p>
+                </div>
+                <div class="p-4 bg-slate-50 rounded-lg">
+                    <h3 class="font-bold text-lg text-slate-800 mb-2">Part 3. 사운드 디자인</h3>
+                    <p><strong class="text-indigo-600">대사 (Dialogue):</strong> "비가 오네." 라고 말한다 (She says, "비가 오네.")</p>
+                    <p><strong class="text-indigo-600">효과음 (SFX):</strong> 창문에 비 부딪히는 소리, 커피잔 소리 (sound of rain on the window, clinking of a coffee cup)</p>
+                </div>
+                 <div class="p-4 bg-slate-50 rounded-lg">
+                    <h3 class="font-bold text-lg text-slate-800 mb-2">Part 4. 추가 지시사항</h3>
+                    <p><strong class="text-indigo-600">제외할 것 (Negative Prompt):</strong> 배경음악과 자막은 생성하지 말 것 (no background music, no subtitles)</p>
+                </div>
+                 <div class="p-4 bg-indigo-50 border-t-4 border-indigo-300 rounded-b-lg">
+                    <h3 class="font-bold text-lg text-indigo-800 mb-2">완성된 프롬프트 예시</h3>
+                    <p class="text-indigo-900 leading-relaxed">Cinematic, photorealistic style. A close-up, eye-level shot of a Korean woman in her 20s. She is sitting in a cozy cafe on a rainy day, drinking coffee and looking out the window with a melancholic expression. The scene has a calm and warm mood with soft lighting. The camera slowly dollies in on her. **She must speak in Korean, "비가 오네."** Audio should include the sound of rain on the window and the clinking of a coffee cup. **No background music, no subtitles.**</p>
+                </div>
+            </div>
+            <div class="flex justify-end mt-6"><button id="close-tips-modal-btn" class="btn btn-primary">닫기</button></div>
+        </div>
+    </div>
+    
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const storyboardContainer = document.getElementById('storyboard-container');
+            const addSceneBtn = document.getElementById('add-scene-btn');
+            const projectTitleInput = document.getElementById('project-title');
+            const saveBtn = document.getElementById('save-btn');
+            const clearBtn = document.getElementById('clear-btn');
+            const settingsBtn = document.getElementById('settings-btn');
+            const apiKeyModal = document.getElementById('api-key-modal');
+            const apiKeyInput = document.getElementById('api-key-input');
+            const saveApiKeyBtn = document.getElementById('save-api-key-btn');
+            const closeApiModalBtn = document.getElementById('close-api-modal-btn');
+            const promptTipsBtn = document.getElementById('prompt-tips-btn');
+            const promptTipsModal = document.getElementById('prompt-tips-modal');
+            const closeTipsModalBtn = document.getElementById('close-tips-modal-btn');
+
+            let scenes = [];
+            let draggedScene = null;
+
+            const shotTypes = { 'extreme-wide': '익스트림 와이드 샷', 'wide': '와이드 샷', 'full-body': '풀 바디 샷', 'medium': '미디엄 샷', 'close-up': '클로즈업', 'extreme-close-up': '익스트림 클로즈업' };
+            const cameraAngles = { 'eye-level': '아이 레벨', 'high-angle': '하이 앵글', 'low-angle': '로우 앵글', 'pov': '1인칭 시점 (POV)', 'dutch-angle': '더치 앵글' };
+            const views = { 'front': '정면', 'side': '측면', 'back': '뒷모습', 'three-quarter': '45도 뷰' };
+            const poses = { 'standing': '서 있는 자세', 'sitting': '앉아 있는 자세', 'walking': '걷는 자세', 'running': '뛰는 자세' };
+            const expressions = { 'neutral': '무표정', 'happy': '기쁨', 'sad': '슬픔', 'angry': '화남', 'surprised': '놀람' };
+            
+            const optionToEn = { ...shotTypes, ...cameraAngles, ...views, ...poses, ...expressions };
+
+            const saveProject = () => {
+                const projectData = { title: projectTitleInput.value, scenes: scenes };
+                localStorage.setItem('aiStoryboardProject', JSON.stringify(projectData));
+                const saveBtnSpan = saveBtn.querySelector('span');
+                saveBtnSpan.textContent = '저장됨!';
+                saveBtn.classList.add('bg-green-500', 'hover:bg-green-600');
+                saveBtn.classList.remove('bg-slate-400', 'hover:bg-slate-500');
+                setTimeout(() => { saveBtnSpan.textContent = '저장'; saveBtn.classList.remove('bg-green-500', 'hover:bg-green-600'); saveBtn.classList.add('bg-slate-400', 'hover:bg-slate-500'); }, 2000);
+            };
+
+            const loadProject = () => {
+                const savedData = localStorage.getItem('aiStoryboardProject');
+                if (savedData) {
+                    const projectData = JSON.parse(savedData);
+                    projectTitleInput.value = projectData.title || '';
+                    scenes = projectData.scenes || [];
+                    renderStoryboard();
+                }
+            };
+
+            const clearProject = () => {
+                if (confirm('정말로 모든 데이터를 초기화하시겠습니까? 이 작업은 되돌릴 수 없습니다.')) {
+                    localStorage.removeItem('aiStoryboardProject');
+                    projectTitleInput.value = '';
+                    scenes = [];
+                    renderStoryboard();
+                }
+            };
+
+            const createSelectOptions = (options) => Object.entries(options).map(([value, text]) => `<option value="${value}">${text}</option>`).join('');
+
+            const createSceneElement = (scene, index) => {
+                const sceneEl = document.createElement('div');
+                sceneEl.className = 'scene-card bg-white rounded-2xl shadow-lg p-6';
+                sceneEl.dataset.id = scene.id;
+                sceneEl.draggable = true;
+                sceneEl.innerHTML = `
+                    <div class="flex justify-between items-start mb-4">
+                        <div class="flex items-center gap-3">
+                            <div class="drag-handle text-slate-400 hover:text-indigo-600" title="드래그하여 순서 변경"><svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" /></svg></div>
+                            <div class="bg-indigo-600 text-white font-bold px-4 py-1 rounded-full text-sm">SCENE #${index + 1}</div>
+                        </div>
+                        <button class="delete-scene-btn text-slate-400 hover:text-red-500 transition-colors"><svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg></button>
+                    </div>
+                    <div class="grid md:grid-cols-2 gap-6">
+                        <div class="flex flex-col gap-4">
+                            <div class="image-container aspect-video bg-slate-200 rounded-lg flex items-center justify-center text-slate-500 overflow-hidden"><img src="${scene.imageUrl}" alt="Scene Image" class="w-full h-full object-cover"></div>
+                            <textarea class="description-input input-field styled-scrollbar text-sm" rows="3" placeholder="기본적인 장면 묘사...">${scene.description}</textarea>
+                            <button class="generate-image-btn btn btn-primary text-sm">이미지 생성</button>
+                        </div>
+                        <div class="flex flex-col gap-4">
+                            <div class="grid grid-cols-2 gap-4">
+                                <div><label class="text-sm font-medium text-slate-600 block mb-1">샷</label><select class="shot-type-select input-field">${createSelectOptions(shotTypes)}</select></div>
+                                <div><label class="text-sm font-medium text-slate-600 block mb-1">앵글</label><select class="camera-angle-select input-field">${createSelectOptions(cameraAngles)}</select></div>
+                            </div>
+                            <div class="grid grid-cols-2 gap-4">
+                                <div><label class="text-sm font-medium text-slate-600 block mb-1">뷰</label><select class="view-select input-field">${createSelectOptions(views)}</select></div>
+                                <div><label class="text-sm font-medium text-slate-600 block mb-1">자세</label><select class="pose-select input-field">${createSelectOptions(poses)}</select></div>
+                            </div>
+                             <div><label class="text-sm font-medium text-slate-600 block mb-1">표정</label><select class="expression-select input-field">${createSelectOptions(expressions)}</select></div>
+                            <div><label class="text-sm font-medium text-slate-600 block mb-1">대사 / 내레이션</label><textarea class="dialogue-input input-field styled-scrollbar text-sm" rows="2" placeholder="대사나 내레이션...">${scene.dialogue}</textarea></div>
+                        </div>
+                    </div>
+                    <div class="mt-4 pt-4 border-t border-slate-200">
+                         <label class="text-sm font-medium text-slate-600 block mb-2">완성된 프롬프트 (생성 및 복사 전용)</label>
+                         <div class="flex gap-2">
+                            <textarea readonly class="combined-prompt-output input-field styled-scrollbar text-sm flex-grow" rows="3"></textarea>
+                            <button class="copy-prompt-btn btn btn-secondary text-sm self-start">복사</button>
+                         </div>
+                    </div>`;
+                sceneEl.querySelector('.shot-type-select').value = scene.shot;
+                sceneEl.querySelector('.camera-angle-select').value = scene.angle;
+                sceneEl.querySelector('.view-select').value = scene.view;
+                sceneEl.querySelector('.pose-select').value = scene.pose;
+                sceneEl.querySelector('.expression-select').value = scene.expression;
+                return sceneEl;
+            };
+
+            const createActDivider = (title, subtitle) => {
+                const dividerEl = document.createElement('div');
+                dividerEl.className = 'act-divider text-center my-12 py-5 border-y-2 border-dashed border-slate-300';
+                dividerEl.innerHTML = `<h2 class="text-2xl font-bold text-slate-700">${title}</h2><p class="text-slate-500">${subtitle}</p>`;
+                return dividerEl;
+            };
+
+            const updateCombinedPrompt = (id) => {
+                const scene = scenes.find(s => s.id === id);
+                if(!scene) return;
+                
+                const sceneEl = storyboardContainer.querySelector(`.scene-card[data-id='${id}']`);
+                if(!sceneEl) return;
+
+                const baseDesc = scene.description;
+                const details = [
+                    scene.shot.replace(/-/g, ' '),
+                    scene.angle.replace(/-/g, ' '),
+                    scene.view.replace(/-/g, ' ') + ' view',
+                    scene.pose.replace(/-/g, ' ') + ' pose',
+                    scene.expression.replace(/-/g, ' ') + ' expression',
+                ].join(', ');
+                
+                const combinedPrompt = `${baseDesc}, ${details}`;
+                sceneEl.querySelector('.combined-prompt-output').value = combinedPrompt;
+            }
+            
+            const renderStoryboard = () => {
+                storyboardContainer.innerHTML = '';
+                scenes.forEach((scene, index) => {
+                    if (index === 0) storyboardContainer.appendChild(createActDivider('제 1막: 시작', '이야기의 배경과 주인공을 소개하는 부분입니다.'));
+                    if (index === 2) storyboardContainer.appendChild(createActDivider('제 2막: 중간', '주인공이 갈등을 겪으며 성장하는 부분입니다.'));
+                    if (index === 5) storyboardContainer.appendChild(createActDivider('제 3막: 결말', '모든 갈등이 해소되고 이야기가 마무리되는 부분입니다.'));
+                    const sceneEl = createSceneElement(scene, index);
+                    storyboardContainer.appendChild(sceneEl);
+                    updateCombinedPrompt(scene.id);
+                });
+            };
+
+            const addScene = () => {
+                const newScene = { id: Date.now(), description: '', shot: 'medium', angle: 'eye-level', view: 'front', pose: 'standing', expression: 'neutral', dialogue: '', imageUrl: 'https://placehold.co/1280x720/e2e8f0/64748b?text=이미지를+생성하세요' };
+                scenes.push(newScene);
+                renderStoryboard();
+            };
+
+            const updateSceneData = (id, property, value) => {
+                const scene = scenes.find(s => s.id === id);
+                if (scene) scene[property] = value;
+                updateCombinedPrompt(id);
+            };
+            
+            const generateImage = async (button) => {
+                const apiKey = localStorage.getItem('googleApiKey');
+                if (!apiKey) {
+                    alert('API 키를 먼저 설정해주세요. 헤더의 "API 키 설정" 버튼을 클릭하세요.');
+                    apiKeyModal.classList.remove('hidden');
+                    return;
+                }
+                const sceneCard = button.closest('.scene-card');
+                const id = parseInt(sceneCard.dataset.id);
+                const combinedPrompt = sceneCard.querySelector('.combined-prompt-output').value;
+
+                if (!combinedPrompt.trim()) {
+                    alert('장면 묘사를 먼저 입력해주세요.');
+                    return;
+                }
+                
+                const scene = scenes.find(s => s.id === id);
+                const imageContainer = sceneCard.querySelector('.image-container');
+                const originalContent = imageContainer.innerHTML;
+                imageContainer.innerHTML = `<div class="flex flex-col items-center justify-center gap-2 h-full"><div class="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-600"></div><p>이미지 생성 중...</p></div>`;
+                button.disabled = true;
+
+                try {
+                    const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/imagen-3.0-generate-002:predict?key=${apiKey}`;
+                    const payload = { instances: [{ prompt: combinedPrompt }], parameters: { "sampleCount": 1 } };
+                    const response = await fetch(apiUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+                    if (!response.ok) { throw new Error(`API 오류: ${response.status}`); }
+                    const result = await response.json();
+                    if (result.predictions && result.predictions[0].bytesBase64Encoded) {
+                        const newImageUrl = `data:image/png;base64,${result.predictions[0].bytesBase64Encoded}`;
+                        scene.imageUrl = newImageUrl;
+                        imageContainer.innerHTML = `<img src="${newImageUrl}" alt="Scene Image" class="w-full h-full object-cover">`;
+                    } else { throw new Error('API 응답에 이미지가 없습니다.'); }
+                } catch (error) {
+                    console.error('Image generation failed:', error);
+                    alert(`이미지 생성에 실패했습니다. API 키가 유효한지 확인해주세요. (${error.message})`);
+                    imageContainer.innerHTML = `<p class="text-red-500 p-4">생성 실패. API 키를 확인하세요.</p>`;
+                    setTimeout(() => { imageContainer.innerHTML = originalContent; }, 4000);
+                } finally {
+                    button.disabled = false;
+                }
+            };
+
+            settingsBtn.addEventListener('click', () => apiKeyModal.classList.remove('hidden'));
+            closeApiModalBtn.addEventListener('click', () => apiKeyModal.classList.add('hidden'));
+            saveApiKeyBtn.addEventListener('click', () => {
+                const key = apiKeyInput.value.trim();
+                if (key) {
+                    localStorage.setItem('googleApiKey', key);
+                    apiKeyModal.classList.add('hidden');
+                    alert('API 키가 저장되었습니다.');
+                } else {
+                    alert('API 키를 입력해주세요.');
+                }
+            });
+            
+            promptTipsBtn.addEventListener('click', () => promptTipsModal.classList.remove('hidden'));
+            closeTipsModalBtn.addEventListener('click', () => promptTipsModal.classList.add('hidden'));
+
+            addSceneBtn.addEventListener('click', addScene);
+            saveBtn.addEventListener('click', saveProject);
+            clearBtn.addEventListener('click', clearProject);
+
+            storyboardContainer.addEventListener('click', (e) => {
+                const button = e.target.closest('button');
+                if (!button) return;
+                const sceneCard = button.closest('.scene-card');
+                if(!sceneCard) return;
+                const id = parseInt(sceneCard.dataset.id);
+
+                if (button.classList.contains('delete-scene-btn')) {
+                    scenes = scenes.filter(s => s.id !== id);
+                    renderStoryboard();
+                }
+                if (button.classList.contains('generate-image-btn')) { generateImage(button); }
+
+                if (button.classList.contains('copy-prompt-btn')) {
+                    const promptText = sceneCard.querySelector('.combined-prompt-output').value;
+                    const textArea = document.createElement("textarea");
+                    textArea.value = promptText;
+                    textArea.style.position = "fixed";
+                    textArea.style.left = "-9999px";
+                    document.body.appendChild(textArea);
+                    textArea.focus();
+                    textArea.select();
+                    try {
+                        document.execCommand('copy');
+                        button.textContent = '복사됨!';
+                        setTimeout(() => { button.textContent = '복사'; }, 2000);
+                    } catch (err) {
+                        console.error('Fallback: Oops, unable to copy', err);
+                        button.textContent = '실패';
+                        setTimeout(() => { button.textContent = '복사'; }, 2000);
+                    }
+                    document.body.removeChild(textArea);
+                }
+            });
+
+            storyboardContainer.addEventListener('input', (e) => {
+                const target = e.target;
+                const id = parseInt(target.closest('.scene-card').dataset.id);
+                if (target.classList.contains('description-input')) updateSceneData(id, 'description', target.value);
+                if (target.classList.contains('dialogue-input')) updateSceneData(id, 'dialogue', target.value);
+            });
+            
+            storyboardContainer.addEventListener('change', (e) => {
+                const target = e.target;
+                const id = parseInt(target.closest('.scene-card').dataset.id);
+                if (target.classList.contains('shot-type-select')) updateSceneData(id, 'shot', target.value);
+                if (target.classList.contains('camera-angle-select')) updateSceneData(id, 'angle', target.value);
+                if (target.classList.contains('view-select')) updateSceneData(id, 'view', target.value);
+                if (target.classList.contains('pose-select')) updateSceneData(id, 'pose', target.value);
+                if (target.classList.contains('expression-select')) updateSceneData(id, 'expression', target.value);
+            });
+            
+            storyboardContainer.addEventListener('dragstart', e => {
+                draggedScene = e.target.closest('.scene-card');
+                if(draggedScene) setTimeout(() => e.target.classList.add('dragging'), 0);
+            });
+            storyboardContainer.addEventListener('dragend', e => {
+                if(draggedScene) { draggedScene.classList.remove('dragging'); draggedScene = null; }
+            });
+            storyboardContainer.addEventListener('dragover', e => {
+                e.preventDefault();
+                const afterElement = getDragAfterElement(storyboardContainer, e.clientY);
+                if (draggedScene) {
+                    if (afterElement == null) { storyboardContainer.appendChild(draggedScene); } 
+                    else { storyboardContainer.insertBefore(draggedScene, afterElement); }
+                }
+            });
+            storyboardContainer.addEventListener('drop', e => {
+                e.preventDefault();
+                if (!draggedScene) return;
+                const newOrderedIds = [...storyboardContainer.querySelectorAll('.scene-card')].map(el => parseInt(el.dataset.id));
+                scenes.sort((a, b) => newOrderedIds.indexOf(a.id) - newOrderedIds.indexOf(b.id));
+                renderStoryboard();
+            });
+
+            function getDragAfterElement(container, y) {
+                const draggableElements = [...container.querySelectorAll('.scene-card:not(.dragging)')];
+                return draggableElements.reduce((closest, child) => {
+                    const box = child.getBoundingClientRect();
+                    const offset = y - box.top - box.height / 2;
+                    if (offset < 0 && offset > closest.offset) { return { offset: offset, element: child }; } 
+                    else { return closest; }
+                }, { offset: Number.NEGATIVE_INFINITY }).element;
+            }
+
+            apiKeyInput.value = localStorage.getItem('googleApiKey') || '';
+            loadProject();
+        });
+    </script>
+</body>
+</html>
+
